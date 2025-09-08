@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iron Lady Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .chat-container {
+            max-width: 600px;
+            height: 80vh;
+            margin: 2rem auto;
+            display: flex;
+            flex-direction: column;
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        .chat-header {
+            background-color: #4a5568;
+            color: white;
+            padding: 1rem;
+            text-align: center;
+            font-weight: bold;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+        }
+        .chat-messages {
+            flex-grow: 1;
+            padding: 1.5rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .user-message {
+            align-self: flex-end;
+            background-color: #3b82f6;
+            color: white;
+            padding: 0.75rem 1rem;
+            border-radius: 12px 12px 2px 12px;
+            max-width: 80%;
+            word-wrap: break-word;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .bot-message {
+            align-self: flex-start;
+            background-color: #e5e7eb;
+            color: #1f2937;
+            padding: 0.75rem 1rem;
+            border-radius: 12px 12px 12px 2px;
+            max-width: 80%;
+            word-wrap: break-word;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .chat-input {
+            display: flex;
+            padding: 1rem;
+            border-top: 1px solid #e5e7eb;
+            background-color: #f9fafb;
+        }
+        .chat-input input {
+            flex-grow: 1;
+            padding: 0.75rem 1rem;
+            border: 1px solid #d1d5db;
+            border-radius: 9999px;
+            outline: none;
+            transition: all 0.2s;
+        }
+        .chat-input input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.5);
+        }
+        .chat-input button {
+            background-color: #3b82f6;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            margin-left: 0.5rem;
+            border-radius: 9999px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .chat-input button:hover {
+            background-color: #2563eb;
+        }
+        .loading-dots {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            gap: 4px;
+            height: 16px;
+        }
+        .loading-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #9ca3af;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .loading-dot:nth-child(1) { animation-delay: -0.32s; }
+        .loading-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-8px); }
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+    <div class="chat-container">
+        <div class="chat-header">Iron Lady Chatbot</div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <div class="chat-input">
+            <input type="text" id="chat-input" placeholder="Ask a question about our programs...">
+            <button id="send-button">Send</button>
+        </div>
+    </div>
+
+    <script type="module">
+        const chatMessages = document.getElementById('chat-messages');
+        const chatInput = document.getElementById('chat-input');
+        const sendButton = document.getElementById('send-button');
+        let isLoading = false;
+
+        // Hardcoded FAQ data
+        const faqs = {
+            "what programs": "Iron Lady offers several leadership programs, including the Executive Leadership Program, the Foundational Leadership Course, and the Women in Tech Leadership Series.",
+            "program duration": "The Executive Leadership Program is 12 weeks, the Foundational Leadership Course is 8 weeks, and the Women in Tech Leadership Series consists of 4 weekly workshops.",
+            "online or offline": "All Iron Lady leadership programs are conducted fully online, providing flexibility for participants worldwide.",
+            "certificates provided": "Yes, certificates of completion are provided to all participants who successfully finish their respective programs.",
+            "who are the mentors": "Our mentors and coaches are a diverse group of seasoned industry leaders with years of experience in various fields. Their bios are available on our website's 'Mentors' section."
+        };
+
+        // Function to create a message element
+        function createMessage(text, isUser) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add(isUser ? 'user-message' : 'bot-message');
+            messageDiv.textContent = text;
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight; // Auto-scroll to the bottom
+        }
+
+        // Add a loading indicator
+        function showTypingIndicator() {
+            const loadingDiv = document.createElement('div');
+            loadingDiv.classList.add('loading-dots', 'bot-message', 'not-prose');
+            loadingDiv.innerHTML = `
+                <div class="loading-dot"></div>
+                <div class="loading-dot"></div>
+                <div class="loading-dot"></div>
+            `;
+            loadingDiv.style.display = 'flex';
+            chatMessages.appendChild(loadingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            return loadingDiv;
+        }
+
+        async function sendMessage() {
+            const messageText = chatInput.value.trim();
+            if (messageText === '' || isLoading) return;
+
+            isLoading = true;
+            chatInput.value = '';
+            chatInput.disabled = true;
+            sendButton.disabled = true;
+
+            createMessage(messageText, true);
+            
+            // Check for FAQ match first
+            let faqAnswer = null;
+            const normalizedQuery = messageText.toLowerCase();
+
+            for (const keyword in faqs) {
+                if (normalizedQuery.includes(keyword)) {
+                    faqAnswer = faqs[keyword];
+                    break;
+                }
+            }
+
+            if (faqAnswer) {
+                createMessage(faqAnswer, false);
+                isLoading = false;
+                chatInput.disabled = false;
+                sendButton.disabled = false;
+                chatInput.focus();
+                return;
+            }
+
+            // If no FAQ match, use the AI API
+            const loadingIndicator = showTypingIndicator();
+            const apiKey = ""; // Canvas will provide this
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{
+                    parts: [{ text: messageText }]
+                }],
+                tools: [{ "google_search": {} }]
+            };
+            
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                const botResponse = result.candidates[0].content.parts[0].text;
+                chatMessages.removeChild(loadingIndicator);
+                createMessage(botResponse, false);
+
+            } catch (error) {
+                console.error('API Error:', error);
+                chatMessages.removeChild(loadingIndicator);
+                createMessage("I'm sorry, I was unable to get a response. This may be due to an invalid API key or a network issue. Please check the console for more details.", false);
+            } finally {
+                isLoading = false;
+                chatInput.disabled = false;
+                sendButton.disabled = false;
+                chatInput.focus();
+            }
+        }
+
+        // Event listeners
+        sendButton.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Initial welcome message
+        createMessage("Hello! I'm the Iron Lady Chatbot. I can help you with questions about our leadership programs, or you can ask me to search for other information about the company.", false);
+    </script>
+</body>
+</html>
